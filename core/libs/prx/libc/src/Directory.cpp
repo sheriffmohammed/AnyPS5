@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <array>
 #include <cerrno>
+#include <cstddef>
 #include <cstring>
 #include <memory>
 #include <mutex>
@@ -484,7 +485,21 @@ int APS5_VABI scandir_nid_postfix(const char* path, GuestDirectoryEntry*** namel
     return static_cast<int>(entries.size());
 }
 
+namespace {
+void RequireDirectoryEntry(const GuestDirectoryEntry* const* entry) {
+    const GuestDirectoryEntry* value = nullptr;
+    if (!GuestCopyIn_nid_no_patch(&value, entry, sizeof(value)) || !value)
+        throw std::invalid_argument("alphasort: unreadable directory entry");
+    std::string name;
+    if (CopyGuestString_nid_no_patch(reinterpret_cast<const char*>(value) + offsetof(GuestDirectoryEntry, name),
+                                     sizeof(GuestDirectoryEntry{}.name), name) != 0)
+        throw std::invalid_argument("alphasort: directory entry name is not terminated");
+}
+}
+
 int APS5_VABI alphasort_nid_postfix(const GuestDirectoryEntry* const* left, const GuestDirectoryEntry* const* right) {
+    RequireDirectoryEntry(left);
+    RequireDirectoryEntry(right);
     return strcoll_nid_postfix((*left)->name, (*right)->name);
 }
 

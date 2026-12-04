@@ -8,6 +8,7 @@
 #include <filesystem>
 #include <fstream>
 #include <set>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -62,6 +63,16 @@ int APS5_VABI CompareReverse(const GuestDirectoryEntry* const* left, const Guest
     return std::strcmp((*right)->name, (*left)->name);
 }
 
+template<class Action>
+bool ThrowsInvalidArgument(Action action) {
+    try {
+        action();
+    } catch (const std::invalid_argument&) {
+        return true;
+    }
+    return false;
+}
+
 }
 
 int main(int argc, char** argv) {
@@ -95,6 +106,23 @@ int main(int argc, char** argv) {
     list = nullptr;
     Require(scandir_nid_postfix((base / "absent").string().c_str(), &list, nullptr, alphasort_nid_postfix) == -1 && *__error_nid_postfix() == 2);
     Require(list == nullptr);
+
+    list = nullptr;
+    Require(scandir_nid_postfix(base.string().c_str(), &list, KeepTextFiles, alphasort_nid_postfix) == 2);
+    const GuestDirectoryEntry* first = list[0];
+    const GuestDirectoryEntry* second = list[1];
+    Require(alphasort_nid_postfix(&first, &second) < 0);
+    const auto unmappedEntry = reinterpret_cast<const GuestDirectoryEntry* const*>(0x10);
+    Require(ThrowsInvalidArgument([&] { alphasort_nid_postfix(unmappedEntry, &second); }));
+    Require(ThrowsInvalidArgument([&] { alphasort_nid_postfix(&first, unmappedEntry); }));
+    const std::string firstName = list[0]->name;
+    std::memset(list[0]->name, 'a', sizeof(list[0]->name));
+    Require(ThrowsInvalidArgument([&] { alphasort_nid_postfix(&first, &second); }));
+    std::memset(list[0]->name, 0, sizeof(list[0]->name));
+    std::memcpy(list[0]->name, firstName.data(), firstName.size());
+    Require(std::strcmp(list[0]->name, firstName.c_str()) == 0 && alphasort_nid_postfix(&first, &second) < 0);
+    for (int index = 0; index < 2; ++index) free_nid_postfix(list[index]);
+    free_nid_postfix(list);
 
     const std::filesystem::path many = base / "many";
     Require(std::filesystem::create_directory(many));
