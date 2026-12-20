@@ -1,6 +1,7 @@
 #include "prx/libSceXml/include/Api.hpp"
 #include "prx/libSceXml/include/InventoryExports.hpp"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -153,6 +154,18 @@ void TestElement() {
 void TestParameterlessNodeQueries() {
     Require(_ZNK3sce3Xml3Dom4Node13getAttributesEv() == 0, "Node::getAttributes without a list returns");
     Require(_ZNK3sce3Xml3Dom4Node13getChildNodesEv() == 0, "Node::getChildNodes without a list returns");
+
+    using GuestCall = int (*)(void*, const void*);
+    const auto getAttributes = reinterpret_cast<GuestCall>(&_ZNK3sce3Xml3Dom4Node13getAttributesEv);
+    const auto getChildNodes = reinterpret_cast<GuestCall>(&_ZNK3sce3Xml3Dom4Node13getChildNodesEv);
+    std::array<std::uint8_t, 32> result;
+    result.fill(0x5a);
+    const auto sentinel = result;
+    XmlNode node{};
+    Require(getAttributes(result.data(), &node) == 0 && result == sentinel,
+            "Node::getAttributes without a list leaves the guest by-value result untouched");
+    Require(getChildNodes(result.data(), &node) == 0 && result == sentinel,
+            "Node::getChildNodes without a list leaves the guest by-value result untouched");
 }
 
 void TestUnavailable() {
