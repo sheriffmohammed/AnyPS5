@@ -378,6 +378,9 @@ void DecoderFromFile() {
     Require(factory->createDecoderFromFile("guest_jxr_factory_decoder", nullptr) == UnsupportedFormat,
             "a name without an extension reads the decoder pointer");
     Require(liveBlocks == blocks, "unsupported extension allocates");
+    RequireInvalidArgument([&] { factory->createDecoderFromFile(reinterpret_cast<const char*>(0x10), &decoder); },
+                           "unmapped filename pointer is accepted");
+    Require(decoder == untouched && liveBlocks == blocks, "unmapped filename pointer allocates or writes the decoder");
 
     for (const char* name : {"guest_jxr_factory_missing.WDP", "guest_jxr_factory_missing.hdp", "guest_jxr_factory_missing.jxrx",
                              "guest_jxr_factory.jxr/missing"}) {

@@ -37,6 +37,7 @@
 #include <cstring>
 #include <limits>
 #include <stdexcept>
+#include <string>
 #include "Stream.hpp"
 #include "Factory.hpp"
 #include "prx/libSceJxr/include/GuidExports.hpp"
@@ -308,17 +309,21 @@ std::int64_t APS5_VABI PKCodecFactory_CreateCodec_nid_postfix(const std::uint32_
 
 std::int64_t APS5_VABI PKCodecFactory_CreateDecoderFromFile_nid_postfix(const char* filename, void** decoder) {
     if (!filename) APS5_INVALID_ARG_EX;
-    const char* extension = std::strrchr(filename, '.');
+    std::string name;
+    if (CopyGuestPath_nid_no_patch(filename, name) != 0) APS5_INVALID_ARG_EX;
+    const char* extension = std::strrchr(name.c_str(), '.');
     if (!extension) return WmpErrUnsupportedFormat;
     const std::uint32_t* iid = nullptr;
     auto result = GetImageDecodeIID_nid_postfix(extension, &iid);
     if (result < 0) return result;
     Jxr::Stream* stream = nullptr;
-    result = CreateStreamFromFilename_nid_no_patch(&stream, filename, "rb");
+    result = CreateStreamFromFilename_nid_no_patch(&stream, name.c_str(), "rb");
     if (result < 0) return result;
     result = PKCodecFactory_CreateCodec_nid_postfix(iid, decoder);
     if (result < 0) return result;
-    auto* created = static_cast<Jxr::ImageDecodeHead*>(*decoder);
+    void* raw = nullptr;
+    if (!GuestCopyIn_nid_no_patch(&raw, decoder, sizeof(raw))) APS5_INVALID_ARG_EX;
+    auto* created = static_cast<Jxr::ImageDecodeHead*>(raw);
     if (!created || !created->initialize) APS5_INVALID_ARG_EX;
     result = created->initialize(created, stream);
     if (result < 0) return result;
