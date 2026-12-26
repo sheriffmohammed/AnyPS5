@@ -418,6 +418,12 @@ void DecoderFromFile() {
     decoder = untouched;
     static_cast<void>(std::remove(DecoderPath));
 
+    WriteFile(DecoderPath, encoded.data(), encoded.size());
+    RequireInvalidArgument([&] { factory->createDecoderFromFile(DecoderPath, reinterpret_cast<void**>(0x10)); },
+                           "unmapped decoder pointer is accepted");
+    Require(liveBlocks == blocks, "unmapped decoder pointer leaks the stream or the decoder");
+    static_cast<void>(std::remove(DecoderPath));
+
     WriteFile(DecoderPath, encoded.data(), 100);
     decoder = untouched;
     Require(factory->createDecoderFromFile(DecoderPath, &decoder) < 0, "truncated .jxr does not fail");
@@ -432,7 +438,7 @@ void DecoderFromFile() {
     auto* file = std::fopen(DecoderPath, "wb");
     Require(file != nullptr && std::fputs("II", file) >= 0 && std::fclose(file) == 0, "decoder file setup");
     RequireInvalidArgument([&] { factory->createDecoderFromFile(DecoderPath, nullptr); }, "null decoder pointer is accepted");
-    Require(liveBlocks == blocks + 1, "null decoder pointer is rejected before the stream is opened");
+    Require(liveBlocks == blocks, "null decoder pointer leaks the stream or the decoder");
     liveBlocks = blocks;
     RequireInvalidArgument([&] { factory->createDecoderFromFile(nullptr, &decoder); }, "null file name is accepted");
     Require(liveBlocks == blocks && decoder == untouched, "null file name allocates or writes");

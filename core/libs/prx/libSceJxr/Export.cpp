@@ -143,6 +143,14 @@ std::int64_t APS5_VABI CreateStreamFromFilename_nid_no_patch(Jxr::Stream** strea
 std::int64_t APS5_VABI CloseWS_Memory_nid_no_patch(Jxr::Stream** stream) {
     return WMPFree_nid_postfix(reinterpret_cast<void**>(stream));
 }
+
+void DiscardDecoderFromFile(Jxr::Stream* stream, void* decoder) {
+    if (stream != nullptr) {
+        Jxr::Stream head{};
+        if (GuestCopyIn_nid_no_patch(&head, stream, sizeof(head)) && head.close != nullptr) head.close(&stream);
+    }
+    if (decoder != nullptr) PKFree_nid_postfix(&decoder);
+}
 }
 
 extern "C" {
@@ -319,15 +327,18 @@ std::int64_t APS5_VABI PKCodecFactory_CreateDecoderFromFile_nid_postfix(const ch
     Jxr::Stream* stream = nullptr;
     result = CreateStreamFromFilename_nid_no_patch(&stream, name.c_str(), "rb");
     if (result < 0) return result;
-    result = PKCodecFactory_CreateCodec_nid_postfix(iid, decoder);
+    void* created = nullptr;
+    result = PKCodecFactory_CreateCodec_nid_postfix(iid, &created);
     if (result < 0) return result;
-    void* raw = nullptr;
-    if (!GuestCopyIn_nid_no_patch(&raw, decoder, sizeof(raw))) APS5_INVALID_ARG_EX;
-    auto* created = static_cast<Jxr::ImageDecodeHead*>(raw);
-    if (!created || !created->initialize) APS5_INVALID_ARG_EX;
-    result = created->initialize(created, stream);
+    if (!GuestCopyOut_nid_no_patch(decoder, &created, sizeof(created))) {
+        DiscardDecoderFromFile(stream, created);
+        APS5_INVALID_ARG_EX;
+    }
+    auto* value = static_cast<Jxr::ImageDecodeHead*>(created);
+    if (!value || !value->initialize) APS5_INVALID_ARG_EX;
+    result = value->initialize(value, stream);
     if (result < 0) return result;
-    created->streamOwner = 1;
+    value->streamOwner = 1;
     return result;
 }
 
