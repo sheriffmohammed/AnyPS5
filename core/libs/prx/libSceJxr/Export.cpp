@@ -329,16 +329,20 @@ std::int64_t APS5_VABI PKCodecFactory_CreateDecoderFromFile_nid_postfix(const ch
     if (result < 0) return result;
     void* created = nullptr;
     result = PKCodecFactory_CreateCodec_nid_postfix(iid, &created);
-    if (result < 0) return result;
+    if (result < 0) {
+        DiscardDecoderFromFile(stream, nullptr);
+        if (!GuestCopyOut_nid_no_patch(decoder, &created, sizeof(created))) APS5_INVALID_ARG_EX;
+        return result;
+    }
     if (!GuestCopyOut_nid_no_patch(decoder, &created, sizeof(created))) {
         DiscardDecoderFromFile(stream, created);
         APS5_INVALID_ARG_EX;
     }
     auto* value = static_cast<Jxr::ImageDecodeHead*>(created);
     if (!value || !value->initialize) APS5_INVALID_ARG_EX;
+    value->streamOwner = 1;
     result = value->initialize(value, stream);
     if (result < 0) return result;
-    value->streamOwner = 1;
     return result;
 }
 

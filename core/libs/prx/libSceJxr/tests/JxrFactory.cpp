@@ -431,15 +431,13 @@ void DecoderFromFile() {
     auto* partial = static_cast<Decoder*>(decoder);
     Require(partial->release(&partial) == 0, "decoder left by a truncated .jxr does not release");
     decoder = untouched;
-    Require(liveBlocks == blocks + 1, "truncated .jxr does not keep its stream");
-    liveBlocks = blocks;
+    Require(liveBlocks == blocks, "truncated .jxr does not keep its stream");
     static_cast<void>(std::remove(DecoderPath));
 
     auto* file = std::fopen(DecoderPath, "wb");
     Require(file != nullptr && std::fputs("II", file) >= 0 && std::fclose(file) == 0, "decoder file setup");
     RequireInvalidArgument([&] { factory->createDecoderFromFile(DecoderPath, nullptr); }, "null decoder pointer is accepted");
     Require(liveBlocks == blocks, "null decoder pointer leaks the stream or the decoder");
-    liveBlocks = blocks;
     RequireInvalidArgument([&] { factory->createDecoderFromFile(nullptr, &decoder); }, "null file name is accepted");
     Require(liveBlocks == blocks && decoder == untouched, "null file name allocates or writes");
     static_cast<void>(std::remove(DecoderPath));
